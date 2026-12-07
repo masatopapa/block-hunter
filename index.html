@@ -4443,6 +4443,7 @@ function drawBoard(){
     const q = v => Math.round(v * DPR) / DPR, g1 = Math.max(1, Math.round(DPR)) / DPR;
     for (let r = 0; r < G.H; r++) for (let c = 0; c < G.W; c++){ const v = G.grid[r * G.W + c]; if (!v) continue; const col = COL[v] || v;
       const x = q(ox + c * cs), y = q(oy + r * cs), w = q(ox + (c + 1) * cs) - x, h = q(oy + (r + 1) * cs) - y;
+      if (G.plate !== PLATE_COLS[0]){ bcx.fillStyle = PLATE_COLS[0]; bcx.fillRect(x, y, w, h); }   // 皿の色を替えた面でも、ブロックのすき間は今までのクリーム色のまま＝絵の見た目は変えず、まわりの色だけ変える（12/7 本人指摘「絵の色ではなく背景色を変えたかった」）
       if (cs < 4){ bcx.fillStyle = col; bcx.fillRect(x, y, w - 1 / DPR, h - 1 / DPR); continue; }   // 4px未満（114・133マス）はすき間を画素1つぶん（1pxあけると色が半分以下になって白っぽい。11/15）
       if (cs < 5){ bcx.fillStyle = col; bcx.fillRect(x, y, w - g1, h - g1); continue; }   // 5px未満（100マスなど）は右下の濃い縁を省く＝色が2×2pxしか残らず、すき間と縁で全体が白っぽく・薄い色どうしが見分けにくくなったため（11/9）
       bcx.fillStyle = shade(col, 0.7); bcx.fillRect(x, y, w - g1, h - g1);
