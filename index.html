@@ -4118,6 +4118,20 @@ function makeLevel(lv, seed, dOverride){
 // 11/17 本人指示（A'）: 皿を左右に広げ（x 28→10・幅 484→520）、絵は1マスを半端な大きさにして皿いっぱいに描く（それまでは1マスを整数px／4px未満は0.5px刻みにしていたので、80マス以上の絵は幅400px前後で止まり左右が約40pxずつ空いていた）
 const PLATE = { x: 10, y: 76, w: 520, h: 460, pad: 16 };
 const OLD_PLATE_IN = 484 - 16 * 2;   // 変更前の皿の内側の幅。ネコの速さを「変更前と同じマス数／秒」にそろえるのに使う
+// 皿の色（12/7 本人指示「白が多い絵では背景と色が近くて白いブロックが見えにくい。色に応じて背景色を変える」）
+// 皿の色（クリーム）に近いブロックが PLATE_NEAR_MIN 以上ある絵だけ、候補の中から「絵の色と一番かぶらない色」に替える。面を始めたときの絵で決め、食べている途中では変えない
+const PLATE_COLS = ['#f7ecd8', '#c9b48e', '#a8bdd0', '#9cb89f', '#8094ac', '#8a7258', '#56657a'];   // 先頭がふつうの色。あとは 砂色・うすい青灰・うすい緑・青灰・茶・濃い青灰
+const PLATE_NEAR = 22, PLATE_FAR = 40, PLATE_NEAR_MIN = 0.04;
+function pickPlate(grid){
+  const cnt = new Map(); let n = 0; for (const v of grid) if (v){ const c = COL[v] || v; cnt.set(c, (cnt.get(c) || 0) + 1); n++; }
+  if (!n) return PLATE_COLS[0];
+  let near = 0; for (const [c, k] of cnt) if (vdist(c, PLATE_COLS[0]) < PLATE_NEAR) near += k / n;
+  if (near < PLATE_NEAR_MIN) return PLATE_COLS[0];
+  // かぶり＝皿の色に近い色ほど重く、その色のブロックが多いほど重く数える。同じくらいなら明るい候補（先頭寄り）
+  let best = PLATE_COLS[0], bp = Infinity;
+  PLATE_COLS.forEach((bg, i) => { let p = i * 0.004; for (const [c, k] of cnt){ const d = vdist(c, bg); if (d < PLATE_FAR){ const u = (PLATE_FAR - d) / PLATE_FAR; p += k / n * u * u; } } if (p < bp){ bp = p; best = bg; } });
+  return best;
+}
 const HOLE = { x: 270, y: 598, rx: 36, ry: 20 };
 const SLOT_Y = 636, SLOT_H = 80, SLOT_W = 78;
 const TILE_Y = 748, TILE_H = 70, TILE_W = 78, ROW_GAP = 78, ROWS_SHOWN = 4;
@@ -4154,7 +4168,8 @@ function startLevel(lv, seed){
   const px0 = PLATE.x + Math.round((PLATE.w - cs * L.W) / 2), py0 = PLATE.y + Math.round((PLATE.h - cs * L.H) / 2);
   G = {
     grid: L.grid.slice(), W: L.W, H: L.H, cs, px0, py0, left: L.total,
-    spMul: cs / csOld,   // 絵が大きくなったぶんネコも速く＝クリアまでの時間は変更前と同じ（速さの段階は面ごとに調整済みのため）
+    plate: pickPlate(L.grid),
+    spMul: cs / csOld,// 絵が大きくなったぶんネコも速く＝クリアまでの時間は変更前と同じ（速さの段階は面ごとに調整済みのため）
     stacks: L.stacks.map(s => s.map(t => ({ col: t.col, n: t.n }))),
     slots: Array.from({ length: NSLOT }, () => null),   // {col,n,tNext,sx,F,dirty,arr}
     reserved: new Uint8Array(L.W * L.H), ants: [], parts: [], flying: [], colOff: new Array(NCOL).fill(0),
@@ -4454,10 +4469,11 @@ function draw(){
   if (!G) return;
   // 皿（板）
   ctx.fillStyle = 'rgba(0,0,0,.25)'; rr(PLATE.x + 4, PLATE.y + 8, PLATE.w, PLATE.h, 16); ctx.fill();
-  ctx.fillStyle = '#efe0c8'; rr(PLATE.x, PLATE.y, PLATE.w, PLATE.h, 16); ctx.fill();
-  ctx.fillStyle = '#f7ecd8'; rr(PLATE.x + 6, PLATE.y + 6, PLATE.w - 12, PLATE.h - 12, 12); ctx.fill();
+  const pdef = G.plate === PLATE_COLS[0];   // ふつうの皿の色か（絵に合わせて替えた色のときは、ふちと「のこり」の字もその色に合わせる）
+  ctx.fillStyle = pdef ? '#efe0c8' : shade(G.plate, 0.9); rr(PLATE.x, PLATE.y, PLATE.w, PLATE.h, 16); ctx.fill();
+  ctx.fillStyle = G.plate; rr(PLATE.x + 6, PLATE.y + 6, PLATE.w - 12, PLATE.h - 12, 12); ctx.fill();
   drawBoard();
-  ctx.textAlign = 'right'; ctx.textBaseline = 'middle'; ctx.font = '700 18px ' + getComputedStyle(document.body).fontFamily; ctx.fillStyle = '#9a7a55'; ctx.fillText('のこり ' + G.left, PLATE.x + PLATE.w - 16, PLATE.y + 20);
+  ctx.textAlign = 'right'; ctx.textBaseline = 'middle'; ctx.font = '700 18px ' + getComputedStyle(document.body).fontFamily; ctx.fillStyle = pdef ? '#9a7a55' : lumOf(G.plate) > 150 ? '#4a3a26' : '#fff3dc'; ctx.fillText('のこり ' + G.left, PLATE.x + PLATE.w - 16, PLATE.y + 20);
   // 穴
   ctx.fillStyle = '#7a4a22'; ctx.beginPath(); ctx.ellipse(HOLE.x, HOLE.y + 3, HOLE.rx + 6, HOLE.ry + 5, 0, 0, 7); ctx.fill();
   ctx.fillStyle = '#2b170a'; ctx.beginPath(); ctx.ellipse(HOLE.x, HOLE.y, HOLE.rx, HOLE.ry, 0, 0, 7); ctx.fill();
