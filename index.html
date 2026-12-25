@@ -4343,11 +4343,14 @@ const DISPATCH = 0.16;           // 1匹出すごとの間隔 s（フレーム�
 // 同日さらに本人指示「今の速度を基準に、300面以降は50面ごとに少しずつ上げる。上限は同じ」: 199面まで基準・200〜299面は 7.47匹・1.26倍のまま、300面から50面ごとに +0.4匹/秒・+7%（11段）で、800面〜 11.87匹・2.03倍（上限は同じ）。400面〜・600面〜の大きな段はなくした
 // 間隔はフレームの刻みで切り上がらないよう、端数ごと持ち越して数える
 // 11/21 本人指示: 850面から50面ごとに5段（1050面で頭打ち）さらに上げる。1段ごとに 送り出し +0.6匹/秒・歩く速さ +2%（「スマホの性能によっては限界がある」ので歩く速さは控えめ）＝1050面〜 14.87匹・2.13倍。絵は9周目（133マス）まで大きくなるのに速さが800面で止まっていたため
-const DISPATCH_UP_LV = 200;
-const speedStep = lv => lv < 300 ? 0 : Math.min(11, Math.floor((lv - 300) / 50) + 1);   // 300面からの段（0〜11）
-const speedStep2 = lv => lv < 850 ? 0 : Math.min(5, Math.floor((lv - 850) / 50) + 1);   // 850面からの段（0〜5）
-const dispatchRate = lv => 6 + (lv < DISPATCH_UP_LV ? 0 : 4.4 / 3 + 0.4 * speedStep(lv) + 0.6 * speedStep2(lv));   // 壺1つから毎秒何匹（200面以降）
-const walkMul = lv => 1 + (lv < DISPATCH_UP_LV ? 0 : 0.77 / 3 + 0.07 * speedStep(lv) + 0.02 * speedStep2(lv));
+// 12/26 本人指示: 速さは面数でなく「何周目か」で決める（絵を足すと周の境目が後ろへずれ、同じ周でも速さが変わっていたため）。上の面数の段（200面〜・300面から50面ごと・850面から50面ごと）はこれに置き換えた
+// 周の中では一定。1周目から順に、9周目以降は頭打ち。まさとパパ・喜寿の女性の面は直前の面と同じ周の速さ（seqLv）
+const LAP_RATE = [6, 7, 8, 9, 10.5, 12, 14, 15.5, 17];                 // 壺1つから毎秒何匹
+const LAP_WALK = [1, 1.15, 1.30, 1.50, 1.75, 1.95, 2.10, 2.15, 2.20];  // 歩く速さの倍率
+let lapMemo = [0, 0];
+const lapOf = lv => { if (lapMemo[0] !== lv) lapMemo = [lv, levelPos(seqLv(lv)).cyc]; return lapMemo[1]; };   // 0＝1周目
+const dispatchRate = lv => LAP_RATE[Math.min(lapOf(lv), LAP_RATE.length - 1)];
+const walkMul = lv => LAP_WALK[Math.min(lapOf(lv), LAP_WALK.length - 1)];
 
 // ---------- ゲーム状態 ----------
 let L = null;                    // 今のレベル（makeLevel の結果）
@@ -4469,7 +4472,7 @@ function update(dt){
   // 枠から送り出す
   G.slots.forEach((s, si) => { if (!s) return; s.arr += dt;
     if (s.n <= 0){ G.slots[si] = null; return; }   // 全員出発したら枠が空く
-    if (now >= s.tNext){ if (dispatch(s, si)) s.tNext = L.lv >= DISPATCH_UP_LV ? Math.max(s.tNext, now - 1 / 60) + 1 / dispatchRate(L.lv) : now + DISPATCH; else s.tNext = now + 0.22; }
+    if (now >= s.tNext){ if (dispatch(s, si)) s.tNext = lapOf(L.lv) >= 1 ? Math.max(s.tNext, now - 1 / 60) + 1 / dispatchRate(L.lv) : now + DISPATCH; else s.tNext = now + 0.22; }
   });
   updateAnts(dt);
   for (let k = G.parts.length - 1; k >= 0; k--){ const p = G.parts[k]; p.t += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 500 * dt; if (p.t > 0.4) G.parts.splice(k, 1); }
