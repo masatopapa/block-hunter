@@ -4743,6 +4743,7 @@ function showTitle(){
   const cps = []; for (let lv = 1; lv <= bestLv; lv = lv === 1 ? 10 : lv + (lv >= 100 ? cpStep : 10)) cps.push(lv);
   // 12/26 本人指示: 到達レベルが1500を超えたら、100面ごと（1・50・100・200…。レベル50は出す＝同日の本人指示）＋777＋直近の下2桁77（クリア済みの喜寿の女性の面のうち最後の1つ）だけにする
   if (bestLv > 1500){ cps.length = 0; cps.push(1, 50); for (let lv = 100; lv <= bestLv; lv += 100) cps.push(lv); kjs.splice(1, kjs.length - 2); }
+  for (let lv = 1000; lv <= bestLv; lv += 1000) if (!cps.includes(lv)) cps.push(lv);   // 1000面ごと（1000・2000…）は必ず出す（12/26 本人指示。今後ボタンの間隔を変えても消えないように）
   cps.push(...kjs); cps.sort((a, b) => a - b);
   const cpHtml = bestLv > 1 ? `<div class="cps"><span class="cpl">やり直す:</span>${cps.map(lv => `<button class="cp" data-lv="${lv}">レベル${lv}</button>`).join('')}</div>` : '';
   const loopHtml = bestLv >= LOOP_LV ? `<p class="loop">${LOOP_LV}面以降は繰り返しになります</p>` : '';   // くり返しの面まで来た人にだけ出す
