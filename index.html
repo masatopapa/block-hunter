@@ -4209,8 +4209,9 @@ const baseMult = cyc => cyc === 0 ? 1 : 2 * maxDim(cyc) / 48;
 const MASATO_WIDE_FROM = 1000, MASATO_WIDE = 100;   // 1000面までは50面ごと、その先は100面ごと（1100・1200…。12/29 本人指示）。50面ごとの豪華なお祝いは今までどおり MASATO_EVERY で決まる
 const isMasatoLv = lv => lv % (lv < MASATO_WIDE_FROM ? MASATO_EVERY : MASATO_WIDE) === 0;
 const masatoCount = lv => lv < MASATO_WIDE_FROM ? Math.floor(lv / MASATO_EVERY) : MASATO_WIDE_FROM / MASATO_EVERY + Math.floor((lv - MASATO_WIDE_FROM) / MASATO_WIDE);   // その面までに出た、まさとパパの面の数
-const isKijuLv = lv => lv >= KIJU_FROM && (lv - KIJU_FROM) % KIJU_EVERY === 0;   // 喜寿の女性の面（777・877…）。50の倍数とは重ならない
-const kijuCount = lv => lv < KIJU_FROM ? 0 : Math.floor((lv - KIJU_FROM) / KIJU_EVERY) + 1;
+const KIJU_WIDE_FROM = 1077, KIJU_WIDE = 200;   // 1077面までは100面ごと、その先は200面ごと（1277・1477…。12/29 本人指示）
+const isKijuLv = lv => lv >= KIJU_FROM && (lv <= KIJU_WIDE_FROM ? (lv - KIJU_FROM) % KIJU_EVERY : (lv - KIJU_WIDE_FROM) % KIJU_WIDE) === 0;   // 喜寿の女性の面（777・877・977・1077・1277…）。50の倍数とは重ならない
+const kijuCount = lv => lv < KIJU_FROM ? 0 : Math.floor((Math.min(lv, KIJU_WIDE_FROM) - KIJU_FROM) / KIJU_EVERY) + 1 + Math.max(0, Math.floor((lv - KIJU_WIDE_FROM) / KIJU_WIDE));
 const seqLv = lv => lv - masatoCount(lv) - kijuCount(lv);   // まさとパパの面自体は直前の面と同じ周・大きさ
 // まったく同じ条件（絵の並び・大きさの上限・複雑さ）のくり返しが始まる面。絵や CYC_DIM を変えると自動で変わる（11/2 本人依頼でタイトル画面に表示）
 // 11/17〜 奇数周・偶数周で絵が違うので「2つ前の周と同じ」になる最初の周＝並びが2周ごとのくり返しに入り（今は8周目〜）、かつ上限が頭打ちの周（今は9周目）の2つ後（今は11周目＝9周目と同じ）
@@ -4832,12 +4833,12 @@ function showTitle(){
   mode = 'title';
   // 10面ごとのチェックポイント（1・11・21…のうち到達した分）からやり直せる。201面に達したら101面以降を20面ごと（101・121・141…）＝ボタンが増えすぎてカードが画面からはみ出すため（11/2 本人指示）
   // 777面をクリアしたら、クリア済みの喜寿の女性の面（777・877…）からやり直すボタンも同じ並びに番号順で入れ（751・777・801…。見出しや色分けはしない）、ボタンが増えるぶん101面以降を50面ごと（101・151・201…）にする（11/18 本人指示）
-  const kjs = []; for (let lv = KIJU_FROM; lv < bestLv; lv += KIJU_EVERY) kjs.push(lv);
+  const kjs = []; for (let lv = KIJU_FROM; lv < bestLv; lv++) if (isKijuLv(lv)) kjs.push(lv);
   const cpStep = kjs.length ? 50 : bestLv >= 201 ? 20 : 10;
   // 12/26 本人指示: レベル1の次は下1桁を0にする（1・10・20・30…。それまでは 1・11・21…）。100面以降の間隔も 100・120・140…／100・150・200… と0でそろえる
   const cps = []; for (let lv = 1; lv <= bestLv; lv = lv === 1 ? 10 : lv + (lv >= 100 ? cpStep : 10)) cps.push(lv);
   // 12/26 本人指示: 到達レベルが1500を超えたら、100面ごと（1・50・100・200…。レベル50は出す＝同日の本人指示）＋777＋直近の下2桁77（クリア済みの喜寿の女性の面のうち最後の1つ）だけにする
-  if (bestLv > 1500){ cps.length = 0; cps.push(1, 50); for (let lv = 100; lv <= bestLv; lv += 100) cps.push(lv); kjs.splice(1, kjs.length - 2); }
+  if (bestLv > 1500){ cps.length = 0; cps.push(1, 10, 20, 30, 40, 50); /* 10〜40 は 12/29 本人指示で戻した */ for (let lv = 100; lv <= bestLv; lv += 100) cps.push(lv); kjs.splice(1, kjs.length - 2); }
   for (let lv = 1000; lv <= bestLv; lv += 1000) if (!cps.includes(lv)) cps.push(lv);   // 1000面ごと（1000・2000…）は必ず出す（12/26 本人指示。今後ボタンの間隔を変えても消えないように）
   cps.push(...kjs); cps.sort((a, b) => a - b);
   const cpHtml = bestLv > 1 ? `<div class="cps"><span class="cpl">やり直す:</span>${cps.map(lv => `<button class="cp" data-lv="${lv}">レベル${lv}</button>`).join('')}</div>` : '';
