@@ -4206,10 +4206,12 @@ const maxDim = cyc => CYC_DIM[Math.min(cyc, CYC_DIM.length - 1)];
 // 2周目以降の基準倍率: 2周目は2倍（24マスの絵が48に）。3周目以降は上限に合わせて 2×56/48＝2.33倍、2×64/48＝2.67倍、2×70/48＝2.92倍、2×80/48＝3.33倍、2×100/48＝4.17倍、2×114/48＝4.75倍、2×133/48＝5.54倍
 const baseMult = cyc => cyc === 0 ? 1 : 2 * maxDim(cyc) / 48;
 // 50面ごとの「まさとパパ」は1面追加（10/28 本人指示「本来の面に1つ追加で、本来の面は次に出す」）＝50面がまさとパパ、51面が元の50面。以降の絵・難しさは「追加分を除いた番号」で決める
-const isMasatoLv = lv => lv % MASATO_EVERY === 0;
+const MASATO_WIDE_FROM = 1000, MASATO_WIDE = 100;   // 1000面までは50面ごと、その先は100面ごと（1100・1200…。12/29 本人指示）。50面ごとの豪華なお祝いは今までどおり MASATO_EVERY で決まる
+const isMasatoLv = lv => lv % (lv < MASATO_WIDE_FROM ? MASATO_EVERY : MASATO_WIDE) === 0;
+const masatoCount = lv => lv < MASATO_WIDE_FROM ? Math.floor(lv / MASATO_EVERY) : MASATO_WIDE_FROM / MASATO_EVERY + Math.floor((lv - MASATO_WIDE_FROM) / MASATO_WIDE);   // その面までに出た、まさとパパの面の数
 const isKijuLv = lv => lv >= KIJU_FROM && (lv - KIJU_FROM) % KIJU_EVERY === 0;   // 喜寿の女性の面（777・877…）。50の倍数とは重ならない
 const kijuCount = lv => lv < KIJU_FROM ? 0 : Math.floor((lv - KIJU_FROM) / KIJU_EVERY) + 1;
-const seqLv = lv => lv - Math.floor(lv / MASATO_EVERY) - kijuCount(lv);   // まさとパパの面自体は直前の面と同じ周・大きさ
+const seqLv = lv => lv - masatoCount(lv) - kijuCount(lv);   // まさとパパの面自体は直前の面と同じ周・大きさ
 // まったく同じ条件（絵の並び・大きさの上限・複雑さ）のくり返しが始まる面。絵や CYC_DIM を変えると自動で変わる（11/2 本人依頼でタイトル画面に表示）
 // 11/17〜 奇数周・偶数周で絵が違うので「2つ前の周と同じ」になる最初の周＝並びが2周ごとのくり返しに入り（今は8周目〜）、かつ上限が頭打ちの周（今は9周目）の2つ後（今は11周目＝9周目と同じ）
 const LOOP_CYC = Math.max(ORDERS.length, CYC_DIM.length + 1);
